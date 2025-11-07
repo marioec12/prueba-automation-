@@ -1,0 +1,77 @@
+
+import time
+import pytest
+from selenium import webdriver
+from selenium.webdriver.common.by import By
+from selenium.webdriver.common.keys import Keys
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
+
+@pytest.fixture
+def driver():
+    # Inicializa el navegador
+    options = webdriver.ChromeOptions()
+    options.add_argument("--start-maximized")
+    driver = webdriver.Chrome(options=options)
+    yield driver
+    driver.quit()
+
+def test_search_playstation(driver):
+    driver.get("https://www.mercadolibre.com")
+
+    # Seleccionar país: México
+    mexico = WebDriverWait(driver, 10).until(
+        EC.element_to_be_clickable((By.XPATH, "//a[@id='MX']"))
+    )
+    mexico.click()
+
+    # Buscar “playstation 5”
+    search_box = WebDriverWait(driver, 10).until(
+        EC.presence_of_element_located((By.NAME, "as_word"))
+    )
+    search_box.send_keys("playstation 5")
+    search_box.send_keys(Keys.ENTER)
+
+    # Filtro: condición “Nuevos”
+    nuevos = WebDriverWait(driver, 10).until(
+        EC.element_to_be_clickable((By.XPATH, "//span[text()='Nuevo']/ancestor::a"))
+    )
+    nuevos.click()
+
+    # Filtro: ubicación “CDMX”
+    time.sleep(3)  # Espera leve para que carguen los filtros
+    try:
+        cdmx = WebDriverWait(driver, 10).until(
+            EC.element_to_be_clickable((By.XPATH, "//span[contains(text(),'Distrito Federal') or contains(text(),'CDMX')]/ancestor::a"))
+        )
+        cdmx.click()
+    except:
+        print("⚠️ No se encontró filtro de CDMX, continuando...")
+
+    # Ordenar por “Mayor precio”
+    sort_dropdown = WebDriverWait(driver, 10).until(
+        EC.element_to_be_clickable((By.XPATH, "//button[contains(@class, 'andes-dropdown__trigger')]"))
+    )
+    sort_dropdown.click()
+
+    high_to_low = WebDriverWait(driver, 10).until(
+        EC.element_to_be_clickable((By.XPATH, "//li//span[contains(text(),'Mayor precio')]"))
+    )
+    high_to_low.click()
+
+    # Esperar a que se recarguen los resultados
+    time.sleep(5)
+
+    # Obtener los primeros 5 productos
+    products = driver.find_elements(By.XPATH, "//li[contains(@class,'ui-search-layout__item')]")[:5]
+
+    print("\n🔹 Primeros 5 productos (nombre y precio):")
+    for i, product in enumerate(products, start=1):
+        try:
+            name = product.find_element(By.XPATH, ".//h2").text
+            price = product.find_element(By.XPATH, ".//span[@class='andes-money-amount__fraction']").text
+            print(f"{i}. {name} - ${price}")
+        except Exception:
+            print(f"{i}. (No se pudo obtener información completa del producto)")
+
+
